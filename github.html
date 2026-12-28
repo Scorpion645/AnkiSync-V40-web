@@ -1,0 +1,94 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>Private GitHub connection</title>
+<style>*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui;color:#dae5fe}input,button{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid #495576;background:#10182c;color:white;margin:6px 0}button{cursor:pointer;background:#5447dd;font-weight:650}#msg{color:#ffc994;font-size:13px}</style>
+<label>Fine-grained token · this tab only<input type="password" id="secret" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+<button id="connect">Connect private repository</button><div role="status" id="msg"></div>
+<script>
+'use strict';
+(()=>{
+const endpoint='https://api.github.com/repos/Scorpion645/AnkiSync-Data';
+const check=(ok,msg='GitHub response could not be verified.')=>{if(!ok)throw Error(msg)};
+const deck=p=>typeof p==='string'&&/^(?:(?!\.)[^/\\\x00-\x1f]+\/)*(?!\.)[^/\\\x00-\x1f]+\.apkg$/i.test(p)&&!p.startsWith('AnkiSync-Changes/');
+const journal=p=>/^AnkiSync-Changes\/deck-[a-f0-9]{16}\/(device-[a-f0-9]{32}-\d{10}\.json|consolidating-v40\.json)$/.test(p);
+let token='',port,cache,blocked=0;
+async function api(path,body,raw=false){
+ check(token&&Date.now()>=blocked,'GitHub unavailable. Wait before retrying.');
+ const control=new AbortController(),timer=setTimeout(()=>control.abort(),120000);
+ try{
+ const r=await fetch(endpoint+path,{method:body?(path.startsWith('/git/refs/')?'PATCH':'POST'):'GET',
+ headers:{Authorization:'Bearer '+token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json',...(body?{'Content-Type':'application/json'}:{})},
+ body:body?JSON.stringify(body):undefined,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:control.signal});
+ if(r.status===429||r.status===403)blocked=Date.now()+1000*(Number(r.headers.get('Retry-After'))||60);
+ if(!r.ok)throw Error([409,422].includes(r.status)?'GitHub rejected the change. Refresh and compare before retrying.':'GitHub '+r.status+'. Check the token, repository access, file size and rate limits.');
+ return await (raw?r.blob():r.json());
+ }finally{clearTimeout(timer)}
+}
+async function privacy(){
+ const repo=await api('');
+ check(repo.private===true&&repo.id===1501413445&&repo.default_branch==='main','Expected private AnkiSync-Data on main. Access stopped.');
+}
+async function snapshot(){
+ const head=(await api('/git/ref/heads/main')).object.sha;
+ if(cache?.head===head)return cache;
+ await privacy();
+ const commit=await api('/git/commits/'+head);check(commit.sha===head&&commit.tree.sha);
+ const tree=await api('/git/trees/'+commit.tree.sha+'?recursive=1');
+ check(!tree.truncated&&tree.sha&&Array.isArray(tree.tree),'Incomplete GitHub directory. No changes allowed.');
+ const files=tree.tree.filter(f=>f.type==='blob'&&f.mode==='100644'&&(deck(f.path)||journal(f.path)));
+ return cache={head,root:tree.sha,files};
+}
+async function write(head,changes){
+ await privacy();
+ const snap=await snapshot();
+ check(head===snap.head,'Another device changed the repository. Refresh and retry.');
+ const tree=[];
+ for(const {path,blob} of changes){
+ const old=snap.files.find(f=>f.path===path);
+ check(deck(path)||journal(path));
+ let sha=null;
+ if(blob===null)check(journal(path)&&old,'Only existing journal files can be removed.');
+ else{
+ check(blob instanceof Blob&&blob.size>0&&blob.size<=100000000,'GitHub mode accepts files up to 100 MB. Use Dropbox for larger decks.');
+ if(deck(path))check(await blob.slice(0,2).text()==='PK','Invalid package.');
+ else if(old)check(path.endsWith('/consolidating-v40.json'),'Existing update cannot be replaced.');
+ const data=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result.split(',')[1]);reader.onerror=()=>no(reader.error);reader.readAsDataURL(blob)});
+ sha=(await api('/git/blobs',{content:data,encoding:'base64'})).sha;check(sha);
+ }
+ tree.push({path,mode:'100644',type:'blob',sha});
+ }
+ const t=await api('/git/trees',{base_tree:snap.root,tree});check(t.sha);
+ const c=await api('/git/commits',{message:'AnkiSync V40 · '+(tree.some(f=>deck(f.path))?'Save deck':tree[0].sha?'Record change':'Clear verified journal entries'),tree:t.sha,parents:[head]});check(c.sha);
+ const result=await api('/git/refs/heads/main',{sha:c.sha,force:false});
+ check(result.object?.sha===c.sha,'Commit unconfirmed. Refresh before retrying.');
+ return tree;
+}
+async function dispatch(op,args){
+ if(op==='snapshot')return snapshot();
+ if(op==='write')return write(...args);
+ if(op==='read'){
+ const [sha]=args;check(cache?.files.some(f=>f.sha===sha)&&/^[0-9a-f]{40}$/.test(sha));
+ return api('/git/blobs/'+sha,undefined,true);
+ }
+ throw Error('Unknown operation.');
+}
+const button=document.querySelector('#connect'),field=document.querySelector('#secret'),msg=document.querySelector('#msg');
+window.addEventListener('message',e=>{
+ if(e.origin!=='https://scorpion645.github.io'||e.source!==parent||e.data!=='v40-connect'||port||!e.ports[0])return;
+ port=e.ports[0];
+ button.onclick=async()=>{
+ button.disabled=true;msg.textContent='Checking repository…';
+ try{
+ token=field.value.trim();field.value='';
+ check(/^github_pat_[a-zA-Z0-9_]+$/.test(token),'Use a fine-grained GitHub token.');
+ await snapshot();
+ port.onmessage=async({data:{id,op,args}})=>{
+ try{port.postMessage({id,result:await dispatch(op,args)})}catch(e){port.postMessage({id,error:e.message})}
+ };
+ port.postMessage({ready:true});document.body.replaceChildren();
+ }catch(e){token='';msg.textContent=e.message;button.disabled=false}
+ };
+});
+})();
+</script></html>

@@ -12,7 +12,7 @@ addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
 <script>window.AnkiIndependentMode=()=>true;</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
-  <title>AnkiSync v40 — Dropbox</title>
+  <title>AnkiSync v40 — Dropbox + GitHub</title>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
@@ -1514,11 +1514,15 @@ root.ankiCompactCheck=()=>{
 </style>
 <div id="gate37" role="dialog" aria-label="AnkiSync access" aria-modal="true"><section>
 <svg width="46" height="46" viewBox="0 0 46 46"><rect width="46" height="46" rx="14" fill="#7359ea"/><path d="M9 17 23 10 37 17 23 24Z" fill="white"/><path d="m10 23 13 7 13-7M10 29l13 7 13-7" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"/></svg>
-<h1>AnkiSync <small>V40 · Dropbox</small></h1>
+<h1>AnkiSync <small>V40 · Dropbox + GitHub</small></h1>
 <p>Study across devices. Update the original deck here after your devices finish syncing.</p>
 <label><input type="checkbox" id="personal37"> Remember me on this personal device</label>
 <small id="privacy37">Shared computer · Decks stay in memory for this tab. Sign out when finished.</small>
 <button id="go37" disabled>Continue with Dropbox</button>
+<details id="gitGate" style="border:1px solid #465475;border-radius:12px;margin-top:9px;padding:12px">
+<summary style="text-align:center;font-weight:650;font-size:15px;margin:0;color:#e7ecff">Continue with GitHub</summary>
+<p style="font-size:13px;margin:12px 0">Private · Scorpion645/AnkiSync-Data<br>Use a <a style="color:#9cefe0;text-decoration:underline" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">fine-grained token</a> limited to AnkiSync-Data with Contents read and write. Only open trusted decks. GitHub and Dropbox are separate. Sign out before leaving.</p>
+<iframe id="gitFrame" title="Private GitHub connection" sandbox="allow-scripts" style="width:100%;height:185px;border:0"></iframe></details>
 <button id="local37" class="sub37">Open local files only</button>
 <div role="status" id="notice37"></div>
 <details><summary>Connection settings</summary>
@@ -1587,6 +1591,7 @@ body:has(#view-study:not(.hidden)) #tools31{margin:0 0 6px}
   <div id="notice40" hidden role="status" aria-live="polite" style="color:#fbbf24;font-weight:600;width:100%"></div>
   <span id="signal37" role="status"></span>
   <button id="open31">Open local copy</button>
+  <button hidden id="gitAdd">Upload .apkg to GitHub</button><input hidden id="gitFile" type="file" accept=".apkg">
   <button id="folder31" hidden>Connect Dropbox</button>
   <button id="logout36" hidden>Sign out</button>
 
@@ -1702,22 +1707,24 @@ body:has(#view-study:not(.hidden)) #tools31{margin:0 0 6px}
           <div class="sidebar-header flex flex-col space-y-2 !items-stretch">
             <div class="flex items-center justify-between">
               <div class="flex items-center space-x-2">
-                <input type="checkbox" onchange="toggleSelectAllSidebarCards(this.checked)" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer" title="Select All Cards" />
+                <input id="allSide40" type="checkbox" onchange="toggleSelectAllSidebarCards(this.checked)" class="w-4 h-4 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer" title="Select All Cards" />
                 <span class="text-xs font-bold text-slate-300">Cards in Deck</span>
               </div>
               <div class="flex items-center space-x-2">
                 <span id="sidebarCardCount" class="text-xs font-normal text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">0</span>
                 <button type="button" onclick="ankiOpenCopyCardsPicker()" class="text-xs text-indigo-400 hover:text-white px-2 py-0.5 bg-indigo-950 border border-indigo-800 rounded" title="Choose any cards in this deck, including cards not yet due">Copy Cards…</button>
-                <button onclick="pasteCardToActiveDeck()" id="sidebarPasteBtn" class="hidden text-xs text-indigo-400 hover:text-white px-2 py-0.5 bg-indigo-950 border border-indigo-800 rounded" title="Paste copied cards into this deck">Paste</button>
+                <button onclick="pasteSidebar40()" id="sidebarPasteBtn" class="hidden text-xs text-indigo-400 hover:text-white px-2 py-0.5 bg-indigo-950 border border-indigo-800 rounded" title="Paste copied cards into this deck">Paste</button>
               </div>
             </div>
 
-            <div id="sidebarBatchToolbar" class="hidden flex items-center justify-between bg-slate-900 px-2 py-1.5 rounded-lg border border-slate-700 text-xs">
-              <span id="sidebarSelectedCount" class="text-indigo-400 font-bold">0 selected</span>
-              <div class="flex items-center space-x-1">
-                <button type="button" onclick="ankiStarSelectedSidebarCards()" class="p-1 px-1.5 bg-amber-600 hover:bg-amber-500 rounded text-white" title="Add selected cards to Starred Cards (or remove them when inside Starred Cards)"><i class="fa-solid fa-star"></i><span class="ml-1">Star / Unstar Selected</span></button>
-                <button type="button" onclick="ankiCopySelectedSidebarCards()" class="p-1 px-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-white" title="Copy selected cards to another deck without deleting them"><i class="fa-solid fa-copy"></i><span class="ml-1">Copy Selected</span></button>
-                <button type="button" onclick="deleteSelectedSidebarCards()" class="p-1 px-1.5 bg-rose-600 hover:bg-rose-500 rounded text-white" title="Delete selected cards"><i class="fa-solid fa-trash"></i><span class="ml-1">Delete</span></button>
+            <div id="sidebarBatchToolbar" class="hidden bg-slate-900 px-2 py-1.5 rounded-lg border border-slate-700 text-xs">
+              <span id="sidebarSelectedCount" class="text-indigo-400 font-bold"></span>
+              <div class="flex flex-wrap gap-1 mt-1">
+                <button id="cut40" type="button" onclick="cutSidebar40()" class="p-1.5 bg-indigo-600 rounded text-white">✂ Cut Selected</button>
+                <button id="paste40" type="button" onclick="pasteSidebar40()" class="p-1.5 bg-emerald-600 rounded text-white disabled:opacity-50">Paste Selected</button>
+                <button id="cancel40" type="button" onclick="cancelCut40()" class="p-1.5 bg-slate-600 rounded text-white">Cancel</button>
+                <button id="star40" type="button" onclick="ankiStarSelectedSidebarCards()" class="p-1.5 bg-amber-600 rounded text-white">★ Star / Unstar</button>
+                <button id="del40" type="button" onclick="deleteSelectedSidebarCards()" class="p-1.5 bg-rose-600 rounded text-white">Delete</button>
               </div>
             </div>
           </div>
@@ -5050,6 +5057,7 @@ async function startStudy(deckId, practiceAll = false) {
       const deck = appState.decks[deckId];
       if (!deck) return;
 
+      sidebarCut40=null;selectedSidebarCardIds.clear();sidebarSelectionAnchorIndex=null;
       appState.activeStudyDeckId = deckId;
       const currentSearch = document.getElementById('currentDeckCardSearch');
       if (currentSearch) { currentSearch.value = ''; searchAnkiCards('current'); }
@@ -5207,7 +5215,7 @@ async function startStudy(deckId, practiceAll = false) {
         const li = document.createElement('li');
         const isChecked = selectedSidebarCardIds.has(card.id);
         li.className = `slide-item anki-nav-${ankiCardStatus(card)} ${index === appState.studyIndex ? 'active' : ''}`;
-        li.draggable = !ankiIsStarDeck(appState.activeStudyDeckId);
+        li.draggable = !sidebarCut40 && !ankiIsStarDeck(appState.activeStudyDeckId);
         li.dataset.cardId = String(card.id);
         studySidebarRows.set(li.dataset.cardId, li);
         li.addEventListener('dragstart', onAnkiSidebarDragStart);
@@ -5239,6 +5247,12 @@ async function startStudy(deckId, practiceAll = false) {
             <button onclick="deleteCardFromActiveDeck('${card.id}')" class="p-1 text-rose-400 hover:text-white text-xs ml-1" title="Delete Card"><i class="fa-solid fa-trash"></i></button>
           </div>
         `;
+        if(sidebarCut40?.ids.includes(String(card.id))){
+          li.style.opacity='.55';li.style.outline='1px dashed #a5b4fc';
+        }
+        const pick=li.querySelector('input');
+        pick.checked=sidebarCut40?sidebarCut40.target===String(card.id):isChecked;
+        pick.setAttribute('aria-label','Select card '+(index+1));
         listEl.appendChild(li);
       });
       updateSidebarBatchUI();
@@ -5256,6 +5270,8 @@ async function startStudy(deckId, practiceAll = false) {
     }
 
     function toggleSidebarCardSelection(cardId, isChecked, shiftKey = false, index = -1) {
+      if(sidebarCut40){selectCardFromSidebar(index);return}
+      cardId=appState.studyQueue[index]?.id??cardId;
       if (shiftKey && index >= 0) {
         selectSidebarCardRange(index);
         return;
@@ -5275,18 +5291,18 @@ async function startStudy(deckId, practiceAll = false) {
       renderSidebarList();
     }
 
-    function updateSidebarBatchUI() {
-      const count = selectedSidebarCardIds.size;
-      const batchToolbar = document.getElementById('sidebarBatchToolbar');
-      const countSpan = document.getElementById('sidebarSelectedCount');
-      if (batchToolbar && countSpan) {
-        if (count > 0) {
-          batchToolbar.classList.remove('hidden');
-          countSpan.innerText = count + ' selected';
-        } else {
-          batchToolbar.classList.add('hidden');
-        }
-      }
+    function updateSidebarBatchUI(){
+      const count=selectedSidebarCardIds.size,cut=sidebarCut40,el=id=>document.getElementById(id);
+      const all=el('allSide40');
+      all.checked=count>0&&count===appState.studyQueue.length;all.indeterminate=count>0&&!all.checked;all.disabled=!!cut;
+      el('sidebarBatchToolbar').classList.toggle('hidden',!count&&!cut);
+      const target=cut?appState.studyQueue.findIndex(c=>String(c.id)===cut.target):-1;
+      el('sidebarSelectedCount').textContent=cut?cut.ids.length+' cut · '+(target<0?'Choose a card to paste below':'Paste below card '+(target+1)):count+' selected';
+      for(const id of ['cut40','star40','del40'])el(id).hidden=!!cut;
+      el('cancel40').hidden=!cut;
+      el('paste40').disabled=cut?target<0:(!ankiCardBatchClipboard?.cards?.length&&!appState.clipboardCard)||count!==1;
+      checkPasteVisibility();
+      if(cut)el('sidebarPasteBtn').classList.add('hidden');
     }
 
     function deleteSelectedSidebarCards() {
@@ -5379,8 +5395,8 @@ async function startStudy(deckId, practiceAll = false) {
       const available = batchCount > 0 || !!appState.clipboardCard;
       if (globalPasteBtn) globalPasteBtn.classList.remove('hidden');
       if (pasteBtn) {
-        pasteBtn.classList.toggle('hidden', !available);
-        pasteBtn.textContent = batchCount ? `Paste ${batchCount} Cards` : 'Paste';
+        pasteBtn.classList.toggle('hidden', !available||!!sidebarCut40||selectedSidebarCardIds.size>0);
+        pasteBtn.textContent = 'Paste Selected';
         pasteBtn.title = batchCount ? `Paste ${batchCount} independent copies into this deck` : 'Paste copied card';
       }
     }
@@ -5428,6 +5444,7 @@ async function startStudy(deckId, practiceAll = false) {
       const cards = deck.cards.filter(card => ids.has(String(card.id)));
       if (!cards.length) { showToast('Please select at least one card.'); return 0; }
       try {
+        if(sidebarCut40)cancelCut40();
         ankiCardBatchClipboard = {
           sourceDeckId: deckId,
           cards: cards.map(card => ankiCopyCardData(card, false))
@@ -5444,6 +5461,50 @@ async function startStudy(deckId, practiceAll = false) {
       }
     }
 
+    let sidebarCut40=null;
+    function cutSidebar40(single){
+      const ids=single===undefined?new Set(Array.from(selectedSidebarCardIds,String)):new Set([String(single)]);
+      const list=appState.studyQueue.filter(c=>ids.has(String(c.id))).map(c=>String(c.id));
+      if(!list.length||list.length!==ids.size)return showToast('Select one or more cards first.');
+      if(list.length===appState.studyQueue.length)return showToast('Leave one card as the destination.');
+      sidebarCut40={deck:appState.activeStudyDeckId,ids:list,target:null};
+      selectedSidebarCardIds.clear();sidebarSelectionAnchorIndex=null;
+      renderSidebarList();
+    }
+    function cancelCut40(){
+      sidebarCut40=null;selectedSidebarCardIds.clear();sidebarSelectionAnchorIndex=null;
+      renderSidebarList();
+    }
+    function moveAfter40(cards,ids,target){
+      const picked=new Set(ids),byId=new Map(cards.map(c=>[String(c.id),c]));
+      if(byId.size!==cards.length||picked.size!==ids.length||picked.has(target)||!byId.has(target)||ids.some(id=>!byId.has(id)))throw Error('The list changed. Cancel and select the cards again.');
+      const rest=cards.filter(c=>!picked.has(String(c.id))),at=rest.indexOf(byId.get(target))+1;
+      return [...rest.slice(0,at),...ids.map(id=>byId.get(id)),...rest.slice(at)];
+    }
+    function pasteSidebar40(){
+      const cut=sidebarCut40;
+      if(!cut){
+        if(selectedSidebarCardIds.size===1){
+          const i=appState.studyQueue.findIndex(c=>selectedSidebarCardIds.has(c.id));
+          if(i>=0)selectCardFromSidebar(i);
+        }
+        return pasteCardToActiveDeck();
+      }
+      if(cut.deck!==appState.activeStudyDeckId||cut.target===null||cut.ids.includes(cut.target))return showToast('Select a different destination card first.');
+      const d=appState.decks[cut.deck];
+      let cards,queue;
+      try{
+        cards=moveAfter40(d.cards,cut.ids,cut.target);
+        queue=moveAfter40(appState.studyQueue,cut.ids,cut.target);
+      }catch(e){return showToast(e.message,true)}
+      d.cards=cards;appState.studyQueue=queue;
+      appState.studyIndex=queue.findIndex(c=>String(c.id)===cut.target);
+      if(!fullDeckPracticeMode){d.lastIndex=appState.studyIndex;d.lastCardId=queue[appState.studyIndex].id}
+      sidebarCut40=null;selectedSidebarCardIds.clear();sidebarSelectionAnchorIndex=null;
+      saveLocalState();renderSidebarList();showStudyCard();
+      studySidebarRows.get(cut.ids[0])?.scrollIntoView({block:'nearest'});
+      showToast('Moved '+cut.ids.length+(cut.ids.length===1?' card.':' cards.'));
+    }
     function ankiCopySelectedSidebarCards() {
       if (!appState.activeStudyDeckId) return;
       ankiCopyCardsFromDeck(appState.activeStudyDeckId, selectedSidebarCardIds);
@@ -5528,6 +5589,7 @@ async function startStudy(deckId, practiceAll = false) {
     }
 
     function copyCardToClipboard(cardId) {
+      if(sidebarCut40)cancelCut40();
       const card = appState.studyQueue.find(c => String(c.id) === String(cardId));
       if (!card) return;
       ankiCardBatchClipboard = null;
@@ -5703,6 +5765,15 @@ async function startStudy(deckId, practiceAll = false) {
     }
 
 function selectCardFromSidebar(index, shiftKey = false, savePosition = true) {
+      if(sidebarCut40){
+        const dest=appState.studyQueue[index];
+        if(!dest||sidebarCut40.ids.includes(String(dest.id))){
+          sidebarCut40.target=null;renderSidebarList();return showToast('Choose a card outside the cut selection.');
+        }
+        sidebarCut40.target=String(dest.id);shiftKey=false;
+        for(const [id,row] of studySidebarRows)row.querySelector('input').checked=id===sidebarCut40.target;
+        updateSidebarBatchUI();
+      }
       if (shiftKey) { selectSidebarCardRange(index); return; }
       const previous = appState.studyQueue[appState.studyIndex];
       const next = appState.studyQueue[index];
@@ -8984,13 +9055,13 @@ function fingerprints(cards){
   const map={};for(const c of cards){
     const fields={};for(const [k,v] of Object.entries(c))if(k!=='id')fields[k]=fieldHash(c.id,k,v);
     fields.__card__=h(c);map[String(c.id)]=fields;
-  }return map;
+  }map.prototype=cards.map(c=>String(c.id));return map;
 }
 function shadowMap(cards){return fingerprints(cards);}
 function diff(old,cards){
   const currentById=new Map(cards.map(c=>[String(c.id),c]));
   const patches=[];
-  for(const [id,fields] of Object.entries(old||{}))if(!currentById.has(id))
+  for(const [id,fields] of Object.entries(old||{}))if(id!=="prototype"&&!currentById.has(id))
     patches.push({id,field:'__card__',before:fields.__card__,removed:true});
   for(const card of cards){
     const id=String(card.id), base=old?.[id];
@@ -9006,6 +9077,12 @@ function diff(old,cards){
       }
     }
   }
+  if(Array.isArray(old?.prototype)){
+    const before=old.prototype.filter(id=>currentById.has(id));
+    for(const id of currentById.keys())if(!has(old,id))before.push(id);
+    const order=Array.from(currentById.keys());
+    if(order.some((id,i)=>id!==before[i]))patches.push({id:order[0],field:'__order40__',before:h(before),value:order});
+  }
   return patches;
 }
 function apply(cards, event, replayOnly=false){
@@ -9015,6 +9092,13 @@ function apply(cards, event, replayOnly=false){
   const copied=new Set();
   const problems=[];
   for(const p of event.patches||[]){
+    if(p.field==='__order40__'&&event.version===2){
+      const ids=result.map(c=>String(c.id)),order=p.value;
+      if(!Array.isArray(order)||order.length!==ids.length||new Set(order).size!==ids.length||order.some(id=>!byId.has(id))||
+        (h(ids)!==p.before&&h(ids)!==h(order)))problems.push({field:'card order'});
+      else order.forEach((id,i)=>result[i]=byId.get(id));
+      continue;
+    }
     const card=byId.get(String(p.id));
     const actual=p.field==='__card__'?h(card):card&&has(card,p.field)?h(card[p.field]):undef;
     const after=p.removed?undef:h(p.value);
@@ -9036,7 +9120,7 @@ function validCards(cards){
     c.id!=null&&safe(c.id)&&typeof c.front==='string'&&typeof c.back==='string'&&Object.keys(c).every(k=>safe(k)&&k!=='__card__')),'Invalid or duplicate cards. No changes written.');
 }
 function validate(e,key,name){
-  check(e?.format===FORMAT&&e.version===1&&e.key===key&&dev(e.device)&&Number.isSafeInteger(e.seq)&&e.seq>0&&
+  check(e?.format===FORMAT&&(e.version===1||e.version===2)&&e.key===key&&dev(e.device)&&Number.isSafeInteger(e.seq)&&e.seq>0&&
     eventName(e)===name&&eventPattern.test(name)&&vector(e.afterSeen)&&Array.isArray(e.patches),'Invalid change file '+name);
   for(const p of e.patches)check(p.id!=null&&safe(p.id)&&typeof p.field==='string'&&p.field!=='id'&&safe(p.field)&&
     typeof p.before==='string'&&(p.removed===true||has(p,'value'))&&
@@ -9049,13 +9133,13 @@ function merge(cards,event){
 }
 async function read(dir,name){
   const f=await (await dir.getFileHandle(name)).getFile();
-  check(f.size>0&&f.size<=LIMIT,name+' is empty or too large. Check Dropbox download status.');
+  check(f.size>0&&f.size<=LIMIT,name+' is empty or too large. Check cloud download status.');
   const text=await f.text();check(new Blob([text]).size===f.size,'Incomplete file '+name);return text;
 }
 async function list(dir){
   const names=[];for await(const n of dir.keys()){
     if(eventPattern.test(n))names.push(n);
-    else if(/^device-.*\.json$/i.test(n))throw Error('Unexpected Dropbox copy '+n+'. Sync paused.');
+    else if(/^device-.*\.json$/i.test(n))throw Error('Unexpected journal copy '+n+'. Sync paused.');
   }
   return names.sort();
 }
@@ -9069,7 +9153,7 @@ async function replay(dir,key,prior=null){
     base={cards:m.cards,seen:{},names:[],title:'',baseline:h(m.cards)};
   }
   const names=await list(dir),set=new Set(names);
-  check(base.names.every(n=>set.has(n)),'Some journal files are missing. Waiting for Dropbox.');
+  check(base.names.every(n=>set.has(n)),'Some journal files are missing. Waiting for sync.');
   const todo=names.filter(n=>!base.names.includes(n)),seen={...base.seen},cache=new Map();
   let cards=base.cards,title=base.title;
   while(todo.length){
@@ -9084,7 +9168,7 @@ async function replay(dir,key,prior=null){
       if(typeof e.fileRename?.name==='string')title=e.fileRename.name;
       todo.splice(todo.indexOf(n),1);ready=true;break;
     }
-    check(ready,'Missing earlier iPad changes. Waiting for the complete Dropbox journal.');
+    check(ready,'Missing earlier iPad changes. Waiting for the complete journal.');
   }
   check(JSON.stringify(await list(dir))===JSON.stringify(names),'Journal changed during reading. Retry.');
   return {cards,seen,names,title,baseline:base.baseline};
@@ -9110,7 +9194,7 @@ async function publish(dir,event){
   check(await read(dir,name)===text,'Pending change differs from disk. Sync paused.');
 }
 function make(key,device,seen,patches){
-  return {format:FORMAT,version:1,key,device,seq:(seen[device]||0)+1,afterSeen:{...seen},createdAt:new Date().toISOString(),patches};
+  return {format:FORMAT,version:patches.some(p=>p.field==='__order40__')?2:1,key,device,seq:(seen[device]||0)+1,afterSeen:{...seen},createdAt:new Date().toISOString(),patches};
 }
 return {validate,list,check,h,keyOK,dev,vector,covers,validCards,merge,diff,fingerprints,eventName,replay,publish,make,read};
 })();
@@ -9142,7 +9226,7 @@ async function readBase(link,parse,force=false){
     check(J.keyOK(a.key)&&J.vector(a.seen)&&(!link.key||a.key===link.key),'Different or invalid original. Reconnect the correct file.');
     for(const known of [link.base,link.floor]){
       if(!known||known.hash===hash)continue;
-      check(covers(a.seen,known.seen)&&a.serial>=known.serial,'Older or divergent archive. Update blocked. Keep both copies and wait for Dropbox.');
+      check(covers(a.seen,known.seen)&&a.serial>=known.serial,'Older or divergent archive. Update blocked. Keep both copies and wait for sync.');
       if(known.revision)check(a.revision!==known.revision&&a.serial>known.serial,'Conflicting archive revision. Update blocked. Keep both copies.');
       if(known.cards&&covers(known.seen,a.seen))check(!J.diff(J.fingerprints(known.cards),a.cards).length,'Different cards at the same checkpoint. Update blocked.');
     }
@@ -9221,7 +9305,7 @@ async function load(link,parse,force=false){
     count:names.filter(n=>!eventAt(a.seen,n)).length,held:names.length-clean.length};
 }
 async function update(link,parse,build,guard){
-  check(publisher&&typeof link.file.replace==='function'&&typeof link.dir.removeVerified==='function','Open a linked Dropbox deck.');
+  check(publisher&&typeof link.file.replace==='function'&&typeof link.dir.removeVerified==='function','Open a linked deck.');
   const r=await load(link,parse,true),a=link.base;
   check(!a.publisher||a.publisher===publisher||/^[0-9a-f-]{36}$/i.test(a.publisher),'Unrecognized publisher. Check the archive version.');
   guard(r);
@@ -9251,18 +9335,137 @@ async function update(link,parse,build,guard){
     await link.dir.removeVerified(n,r.receipts[n],hash);
 
   }
-  const left=await J.list(link.dir);
+  guard(r);await link.dir.finishCleanup?.();const left=await J.list(link.dir);
   return {written:hash!==a.hash,removed:r.clean.length,left:left.length,held:r.held};
 }
 return {load,readBase,update,digest,sha,publisher};
 })();
+
+function github40(rpc){
+ const {check}=Journal33;
+ const snapshot=()=>rpc('snapshot'),lookup=(s,path)=>s.files.find(f=>f.path===path);
+ const write=(s,changes)=>rpc('write',s.head,changes);
+ const read=async f=>{
+   check(f&&f.size>0&&f.size<=100000000,'Missing or oversized file. Check GitHub.');
+   const b=await rpc('read',f.sha);
+   check(b.size===f.size,'Incomplete GitHub transfer.');
+   return b;
+ };
+ const item=path=>({name:path.split('/').pop(),path,label:path,id:'git:'+path,account:'github:1501413445',kind:'file'});
+ async function decks(){return (await snapshot()).files.filter(f=>/\.apkg$/i.test(f.path)).map(f=>item(f.path))}
+ async function add(blob,key){
+   const path=blob.name,s=await snapshot();
+   check(/^[^/\\.][^/\\]*\.apkg$/i.test(path)&&!s.files.some(f=>f.path.toLowerCase()===path.toLowerCase()),'Choose a new .apkg filename. Existing decks are never overwritten on upload.');
+   check(!s.files.some(f=>f.path.startsWith('AnkiSync-Changes/'+key+'/')),'Existing journal for this deck. Compare copies first.');
+   const [created]=await write(s,[{path,blob}]);
+   const current=lookup(await snapshot(),path);
+   check(created.sha===current?.sha&&await Manual34.digest(await read(current))===await Manual34.digest(blob),'Upload unconfirmed. Recheck GitHub.');
+   return item(path);
+ }
+ function open({path,name,id,account}){
+   let saved,revision,view,held,marker,queued=[];
+   const current=s=>lookup(s,path)?.sha;
+   const owns=s=>check(held&&lookup(s,marker)?.sha===held&&current(s)===revision,'Update ownership or archive changed. Refresh before retrying.');
+   const file={
+     async getFile(force=false){
+       view=await snapshot();
+       const f=lookup(view,path);
+       check(f,'Deck no longer available on GitHub.');
+       if(!saved||revision!==f.sha){
+          const data=await read(f);
+          check(!(await data.slice(0,60).text()).startsWith('version https://git-lfs'),'Git LFS pointers cannot be opened. Use a regular Git file.');
+          check(await data.slice(0,2).text()==="PK","Invalid GitHub archive. Files kept.");
+          saved=new File([data],name,{lastModified:1});revision=f.sha;
+          Object.defineProperty(saved,'dropboxRevision',{value:revision});
+       }
+       return saved;
+     },
+     async replace(blob,expected){
+       check(saved&&await Manual34.digest(saved)===expected,'Deck changed. Refresh.');
+       const s=await snapshot();owns(s);
+       const [out]=await write(s,[{path,blob}]);saved=null;
+       return out.sha;
+     }
+   };
+   function link(key){
+     check(Journal33.keyOK(key),'Invalid deck ID.');
+     const folder='AnkiSync-Changes/'+key+'/',event=n=>/^device-[a-f0-9]{32}-\d{10}\.json$/.test(n);
+     marker=folder+'consolidating-v40.json';
+     let inspected=new Map(),verifiedFile,verifiedHash;
+     const dir={
+       async *keys(){
+         const s=view||await snapshot();
+         if(held)owns(s);
+         const lock=lookup(s,marker);
+         let mode=held?'self':lock?'peer':'';
+         if(mode==='peer'&&lock.size<1024){
+           const info=JSON.parse(await (await read(lock)).text());
+           if(Date.now()-info.at>1200000)mode='old';
+         }
+         dir.notice?.(mode);
+         inspected=new Map(s.files.filter(f=>f.path.startsWith(folder)&&event(f.path.slice(folder.length))).map(f=>[f.path.slice(folder.length),f]));
+         dir.versions=new Map([...inspected].map(([n,f])=>[n,f.sha]));
+         yield* inspected.keys();
+       },
+       async getFileHandle(n){return {getFile:()=>read(inspected.get(n))}},
+       async publish(n,text){
+         check(event(n),'Invalid update name.');
+         const s=await snapshot(),p=folder+n,prev=lookup(s,p);
+         if(prev){inspected.set(n,prev);check(await (await read(prev)).text()===text,'Conflicting update. Files kept.');return}
+         check(current(s)===revision,'Original changed. Refresh.');
+         if(held)owns(s);else check(!lookup(s,marker),'Update in progress. Changes waiting in this tab.');
+         await write(s,[{path:p,blob:new Blob([text])}]);inspected.set(n,lookup(await snapshot(),p));
+       },
+       async exclusive(work){
+         const s=await snapshot(),old=lookup(s,marker);
+         if(old){
+           dir.notice?.('peer');
+           check(old.size<1024,'Unrecognized lock.');
+           const m=JSON.parse(await (await read(old)).text());
+           check(m.key===key&&m.nonce&&Number.isFinite(m.at)&&Date.now()-m.at>1200000&&confirm('Update marker is over 20 minutes old. Have all other devices stopped updating?'),'Update in progress on another device. Please wait.');
+         }
+         const blob=new Blob([JSON.stringify({key,nonce:crypto.randomUUID(),at:Date.now()})]);
+         held=(await write(s,[{path:marker,blob}]))[0].sha;queued=[];
+         try{dir.notice?.('self');return await work()}
+         finally{
+           const h=held;held=null;queued=[];
+           try{
+             const end=await snapshot();
+             check(lookup(end,marker)?.sha===h,'Update marker changed. Check GitHub.');
+             await write(end,[{path:marker,blob:null}]);
+           }finally{dir.notice?.('')}
+         }
+       },
+       async verifyOwner(){owns(await snapshot())},
+       async removeVerified(n,expected,hash){
+         if(verifiedFile!==saved){verifiedHash=await Manual34.digest(saved);verifiedFile=saved}
+         const f=inspected.get(n);
+         check(event(n)&&f&&verifiedHash===hash&&await Manual34.digest(await read(f))===expected,'Verification failed. Updates kept.');
+         queued.push(f);
+       },
+       async finishCleanup(){
+         if(!queued.length)return;
+         const s=await snapshot();owns(s);
+         check(saved===verifiedFile&&queued.every(f=>lookup(s,f.path)?.sha===f.sha),'Cleanup stopped. Updates changed.');
+         await write(s,queued.map(f=>({path:f.path,blob:null})));
+         view=await snapshot();owns(view);
+         check(queued.every(f=>!lookup(view,f.path)),'Cleanup unconfirmed. Refresh.');
+         queued=[];
+       }
+     };
+     return {file,dir,path,name,key,id,account};
+   }
+   return {file,link};
+ }
+ return {decks,open,add};
+}
 
 globalThis.Dropbox36=(()=>{
  const {check}=Journal33, enc=new TextEncoder(), transport=fetch.bind(globalThis);
  const api='https://api.dropboxapi.com/', content='https://content.dropboxapi.com/2/files/';
  const url64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
  const ascii=obj=>JSON.stringify(obj).replace(/[^\x20-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
- let session,waitUntil=0;
+ let session,waitUntil=0,git,channel;
  async function request(url,headers,body){
    const c=new AbortController(),timer=setTimeout(()=>c.abort(),180000);
    try{
@@ -9375,6 +9578,30 @@ globalThis.Dropbox36=(()=>{
        try{await work()}catch(e){note.textContent=(e.message||String(e))+' Check Connection settings for other sign-in options.'}
        finally{lock(false)}
      };
+     const gateGit=$('gitGate'), frame=$('gitFrame');
+     gateGit.ontoggle=()=>{
+       if(!gateGit.open||channel||gate.hidden)return;
+       const pair=new MessageChannel(),pending=new Map();let seq=0;
+       channel=pair.port1;
+       function rpc(op,...args){
+         return new Promise((ok,no)=>{
+           const id=++seq,timer=setTimeout(()=>{pending.delete(id);no(Error('GitHub request timed out. Recheck the deck.'))},240000);
+           pending.set(id,m=>{clearTimeout(timer);m.error?no(Error(m.error)):ok(m.result)});
+           channel.postMessage({op,args,id});
+         });
+       }
+       channel.onmessage=({data:m})=>{
+         if(m.ready){
+           if(gate.hidden||session)return;
+           git=github40(rpc);
+           $('ankisyncDisplayedRevision').textContent='v40 Web · GitHub';
+           finish(false);return;
+         }
+         pending.get(m.id)?.(m);pending.delete(m.id);
+       };
+       frame.onload=()=>frame.contentWindow.postMessage('v40-connect','*',[pair.port2]);
+       frame.src='./github.html';
+     };
      remember.onchange=()=>{$('privacy37').textContent=remember.checked?'Personal device · Keeps your login and local deck cache.':'Shared computer · Decks stay in memory for this tab. Sign out when finished.'};
      $('go37').onclick=()=>run(async()=>finish(await begin(fileMode)));
      $('manual37').onclick=()=>run(async()=>finish(await begin(true)));
@@ -9389,7 +9616,8 @@ globalThis.Dropbox36=(()=>{
          if(result)return finish(await activate(pending,result));
        }
        const saved=await vault().catch(()=>null);
-       if(saved?.refresh){await refresh(saved);session=saved;return finish(true)}
+       if(saved?.refresh&&location.hash!=='#github'){await refresh(saved);session=saved;return finish(true)}
+       if(location.hash==='#github')gateGit.open=true;
        note.textContent=fileMode?'Use GitHub Pages for automatic sign-in.':'';
      });
    });
@@ -9581,11 +9809,13 @@ globalThis.Dropbox36=(()=>{
      }
    }
  }
- return {decks,open,connected:()=>!!session,logout,start,watch,stopWatch};
+ return {get git(){return git},decks:()=>git?git.decks():decks(),open:x=>git?git.open(x):open(x),connected:()=>!!(session||git),
+ logout:async()=>{if(!git)return logout();channel.close();$('gitFrame').remove();git=null},start,watch,stopWatch};
 })();
 
 window.F31=(()=>{
   const J=Journal33,{check}=J,$=id=>document.getElementById(id);
+  const cloud=()=>Dropbox36.git?'GitHub':'Dropbox';
   const links=new Map(),cache=new Map(),dirty=new Set(),messages=new Map();
   let active='',busy=false,ready=false,saving=false,generation=0,timer;
   const state=()=>appState.journal33??={};
@@ -9594,7 +9824,7 @@ window.F31=(()=>{
   function status(text,error=false){
     $('status31').textContent=text;$('status31').dataset.error=String(error);
     if(!links.has(active))active=links.keys().next().value||'';
-    $('folder31').hidden=!Dropbox36.connected();$('folder31').textContent=Dropbox36.connected()?'Open Dropbox deck':'Connect Dropbox';$('logout36').hidden=false;$('logout36').textContent=Dropbox36.connected()?'Sign out':'Back to sign-in';
+    $('folder31').hidden=!Dropbox36.connected();$('folder31').textContent=Dropbox36.connected()?'Open '+cloud()+' deck':'Connect Dropbox';$('logout36').hidden=false;$('logout36').textContent=Dropbox36.connected()?'Sign out':'Back to sign-in';
   }
   function tell(id,msg,err=false){
     messages.set(id,msg);if(active===id||err)status((deck(id)?.name||'Deck')+' · '+msg,err);
@@ -9652,7 +9882,7 @@ window.F31=(()=>{
     switchTab('decks');renderCategories();renderDecks();refreshAnkiImportDeckOptions();
   }
   async function archive(file,name){
-    check(file?.size,'Empty archive. Wait for Dropbox to download it.');
+    check(file?.size,'Empty archive. Wait for the download to finish.');
     const zip=await JSZip.loadAsync(await file.arrayBuffer(),{checkCRC32:true});
     await AnkiSyncCompact.expand(zip);
     return snapshot(zip,name);
@@ -9731,9 +9961,10 @@ window.F31=(()=>{
       }
       if(found)return;
     }
-    status('Dropbox connected');
+    status(cloud()+' connected');
+    if(Dropbox36.git&&!files.length){status('No decks found. Upload a trusted AnkiSync .apkg to GitHub.');return}
     check(files.length,'Copy the original .apkg into Dropbox → Apps → your app folder, then open a Dropbox deck.');
-    const item=files.length===1?files[0]:await choose('Choose a Dropbox original',files);
+    const item=files.length===1?files[0]:await choose('Choose a '+cloud()+' original',files);
     await openItem(item);
   }
   async function openItem(item){
@@ -9745,7 +9976,7 @@ window.F31=(()=>{
     const id='journal_'+a.key;
     if(links.has(id)){
       const previous=links.get(id);
-      check(previous.path===item.path&&previous.id===item.id&&previous.account===item.account,'Already linked to a different Dropbox file. Disconnect it first.');
+      check(previous.path===item.path&&previous.id===item.id&&previous.account===item.account,'Already linked to a different cloud file. Disconnect it first.');
     }
     const link=opened.link(a.key);
     link.dir.notice=mode=>{
@@ -9783,7 +10014,7 @@ window.F31=(()=>{
   }
   function syncLabel(link){
     if(!link.base)return 'Waiting for archive';
-    return archiveLabel(link.base)+' · Dropbox checked';
+    return archiveLabel(link.base)+' · '+cloud()+' checked';
   }
   function checkArchive(id){
     const link=links.get(id);if(!link)return;
@@ -9858,6 +10089,7 @@ window.F31=(()=>{
       dirty.add(id);await persist();
       if(g!==generation||deck(id)!==d)return;
     }
+    if(!Array.isArray(s.shadow.prototype))s.shadow.prototype=remote.cards.map(c=>String(c.id)).filter(id=>Object.hasOwn(s.shadow,id));
     const patches=J.diff(s.shadow,d.cards);
     if(patches.length){
       const event=J.make(s.key,s.device,remote.seen,patches);
@@ -9872,7 +10104,7 @@ window.F31=(()=>{
         if(!J.diff(s.shadow,remote.cards).length){
           s.seen=remote.seen;await persist();
           if(g===generation)dirty.delete(id);
-          tell(id,'Saved to Dropbox · Return to Decks to refresh');
+          tell(id,'Saved to '+cloud()+' · Return to Decks to refresh');
         }else tell(id,'Updates waiting · Return to Decks');
         return;
       }
@@ -9904,7 +10136,7 @@ window.F31=(()=>{
     if(!state()[id])return;
     const text=document.createElement('div');text.id='journal-'+id;
     text.className='text-xs text-slate-400 py-2';
-    text.textContent=messages.get(id)||(links.has(id)?'Checking journal…':'Reconnect Dropbox');
+    text.textContent=messages.get(id)||(links.has(id)?'Checking journal…':'Reconnect '+cloud());
     parent.parentElement.before(text);
     if(!links.has(id))return;
     function action(label,fn,main=false){
@@ -9916,7 +10148,7 @@ window.F31=(()=>{
     }
     action('Update .apkg',()=>manual(id),true);showUpdates();
     action('Export pre-update backup',()=>run(()=>downloadRollback(id)));
-    action('Refresh from Dropbox',()=>checkArchive(id));
+    action('Refresh from '+cloud(),()=>checkArchive(id));
     action('Disconnect',()=>run(async()=>{
       await syncOne(id);
       check(!state()[id]?.pending,'Changes waiting. Try again after syncing.');
@@ -9949,7 +10181,23 @@ window.F31=(()=>{
     const report=msg=>{live=msg==='Watching Dropbox';$('signal37').textContent=(window.shared37?'Shared · ':'Personal · ')+msg};
     if(Dropbox36.connected()){
       report('Connecting…');
-      Dropbox36.watch(all,report);
+      if(Dropbox36.git){
+        report('GitHub · Session only');
+        $('gitAdd').hidden=false;
+        $('gitAdd').onclick=()=>$('gitFile').click();
+        $('gitFile').onchange=e=>{
+          const f=e.target.files[0];e.target.value='';
+          if(f)run(async()=>{
+            const a=await archive(f,f.name);
+            check(!a.marker&&!a.web,'Choose a current AnkiSync original.');
+            const key=a.key||'deck-'+(await M.digest(f)).slice(0,16);
+            check(!links.has('journal_'+key),'This deck is already open.');
+            if(!confirm('Add '+f.name+' ('+a.cards.length+' cards) to private AnkiSync-Data? Only upload decks you trust.'))return;
+            status('Uploading and verifying…');
+            await openItem(await Dropbox36.git.add(f,key));
+          });
+        };
+      }else Dropbox36.watch(all,report);
       run(()=>connect(true));
     }else status('Local session · Export before closing.');
     let last=Date.now();
